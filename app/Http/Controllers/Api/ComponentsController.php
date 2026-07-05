@@ -305,10 +305,31 @@ class ComponentsController extends Controller
 
         $this->authorize('checkout', $component);
 
-        $validator = Validator::make($request->all(), [
+        $isSerializedCheckout = $request->filled('component_serial_id');
+        $assignedQty = $isSerializedCheckout ? 1 : (int) $request->input('assigned_qty');
+
+        if ($isSerializedCheckout) {
+            $serial = \App\Models\ComponentSerial::where('id', $request->input('component_serial_id'))
+                ->where('component_id', $component->id)
+                ->first();
+
+            if (! $serial || $serial->isCheckedOut()) {
+                return response()->json(Helper::formatStandardApiResponse('error', null, trans('admin/components/message.checkout.serial_unavailable')));
+            }
+        }
+
+        $validatorRules = [
             'assigned_to' => 'required|exists:assets,id',
-            'assigned_qty' => 'required|numeric|min:1|digits_between:1,'.$component->numRemaining(),
-        ]);
+        ];
+
+        if ($isSerializedCheckout) {
+            $validatorRules['component_serial_id'] = 'required|integer|exists:component_serials,id';
+            $validatorRules['assigned_qty'] = 'nullable|numeric|min:1|max:1';
+        } else {
+            $validatorRules['assigned_qty'] = 'required|numeric|min:1|digits_between:1,'.$component->numRemaining();
+        }
+
+        $validator = Validator::make($request->all(), $validatorRules);
 
         if ($validator->fails()) {
             return response()->json(Helper::formatStandardApiResponse('error', $validator->errors()));
@@ -316,11 +337,11 @@ class ComponentsController extends Controller
         }
 
         // Make sure there is at least one available to checkout
-        if ($component->numRemaining() < $request->input('assigned_qty')) {
-            return response()->json(Helper::formatStandardApiResponse('error', null, trans('admin/components/message.checkout.unavailable', ['remaining' => $component->numRemaining(), 'requested' => $request->input('assigned_qty')])));
+        if ($component->numRemaining() < $assignedQty) {
+            return response()->json(Helper::formatStandardApiResponse('error', null, trans('admin/components/message.checkout.unavailable', ['remaining' => $component->numRemaining(), 'requested' => $assignedQty])));
         }
 
-        if ($component->numRemaining() >= $request->input('assigned_qty')) {
+        if ($component->numRemaining() >= $assignedQty) {
             // Resolve the raw target first, then enforce FMCS explicitly.
             // Scoped lookup can hide cross-company records and lead to partial writes.
             $asset = Asset::withoutGlobalScopes()->find($request->input('assigned_to'));
@@ -334,19 +355,25 @@ class ComponentsController extends Controller
             }
 
             // Keep pivot + action log in one transaction so checkout is all-or-nothing.
-            DB::transaction(function () use ($component, $request, $asset): void {
+            DB::transaction(function () use ($component, $request, $asset, $assignedQty, $isSerializedCheckout): void {
                 $component->assigned_to = $request->input('assigned_to');
 
-                $component->assets()->attach($component->id, [
+                $pivotData = [
                     'component_id' => $component->id,
                     'created_at' => Carbon::now(),
-                    'assigned_qty' => $request->input('assigned_qty', 1),
+                    'assigned_qty' => $assignedQty,
                     'created_by' => auth()->id(),
                     'asset_id' => $request->input('assigned_to'),
                     'note' => $request->input('note'),
-                ]);
+                ];
 
-                $component->logCheckout($request->input('note'), $asset, null, [], $request->get('assigned_qty', 1));
+                if ($isSerializedCheckout) {
+                    $pivotData['component_serial_id'] = $request->input('component_serial_id');
+                }
+
+                $component->assets()->attach($component->id, $pivotData);
+
+                $component->logCheckout($request->input('note'), $asset, null, [], $assignedQty);
             });
 
             return response()->json(Helper::formatStandardApiResponse('success', null, trans('admin/components/message.checkout.success')));
@@ -370,6 +397,10 @@ class ComponentsController extends Controller
             }
 
             $this->authorize('checkin', $component);
+
+            if ($component_assets->component_serial_id && (int) $request->input('checkin_qty', 1) !== (int) $component_assets->assigned_qty) {
+                return response()->json(Helper::formatStandardApiResponse('error', null, trans('admin/components/message.checkin.serialized_full_only')));
+            }
 
             $max_to_checkin = $component_assets->assigned_qty;
 

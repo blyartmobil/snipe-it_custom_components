@@ -7,6 +7,8 @@ use Illuminate\Support\Facades\Gate;
 
 class UpdateComponentRequest extends ImageUploadRequest
 {
+    use ValidatesComponentSerialInput;
+
     public function authorize(): bool
     {
         return Gate::allows('update', $this->component);
@@ -23,7 +25,7 @@ class UpdateComponentRequest extends ImageUploadRequest
     {
         $min = $this->component->numCheckedOut();
 
-        return array_merge(parent::rules(), [
+        return array_merge(parent::rules(), $this->componentSerialRules(), [
             'qty' => "required|numeric|min:{$min}",
         ]);
     }

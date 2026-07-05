@@ -73,6 +73,10 @@ class ComponentCheckinController extends Controller
 
             $this->authorize('checkin', $component);
 
+            if ($component_assets->component_serial_id && (int) $request->input('checkin_qty', 1) !== (int) $component_assets->assigned_qty) {
+                return redirect()->back()->withInput()->with('error', trans('admin/components/message.checkin.serialized_full_only'));
+            }
+
             $max_to_checkin = $component_assets->assigned_qty;
             $validator = Validator::make($request->all(), [
                 'checkin_qty' => "required|numeric|between:1,$max_to_checkin",

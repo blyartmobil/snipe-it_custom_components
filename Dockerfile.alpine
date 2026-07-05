@@ -53,6 +53,7 @@ COPY . /var/www/html
 WORKDIR /var/www/html
 
 COPY docker/docker.env /var/www/html/.env
+COPY .env.testing.docker /var/www/html/.env.testing
 
 RUN chown -R apache:apache /var/www/html
 
@@ -74,14 +75,15 @@ RUN mkdir -p /var/www/.composer && chown apache /var/www/.composer
 # Install dependencies
 USER apache
 RUN COMPOSER_CACHE_DIR=/dev/null composer install --working-dir=/var/www/html
+RUN php artisan passport:keys --force --no-interaction
 
 USER root
 
 VOLUME ["/var/lib/snipeit"]
 
-# Startup script
+# Startup script (strip CRLF for Windows checkouts)
 COPY docker/startup_alpine.sh /startup.sh
-RUN chmod +x /startup.sh
+RUN sed -i 's/\r$//' /startup.sh && chmod +x /startup.sh
 
 ENTRYPOINT ["/sbin/tini", "--"]
 

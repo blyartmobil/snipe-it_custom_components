@@ -26,12 +26,27 @@ return [
         'success' => 'Component checked out successfully.',
         'user_does_not_exist' => 'That user is invalid. Please try again.',
         'unavailable' => 'Not enough components remaining: :remaining remaining, :requested requested ',
+        'serial_unavailable' => 'That serial is not available for checkout. It may already be checked out.',
     ],
 
     'checkin' => [
         'error' => 'Component was not checked in, please try again',
         'success' => 'Component checked in successfully.',
         'user_does_not_exist' => 'That user is invalid. Please try again.',
+        'serialized_full_only' => 'Serialized components must be checked in in full.',
+    ],
+
+    'serial' => [
+        'not_found' => 'Component serial not found.',
+        'update' => [
+            'success' => 'Serial updated successfully.',
+            'error' => 'Serial was not updated, please try again.',
+        ],
+        'delete' => [
+            'success' => 'Serial deleted successfully.',
+            'error' => 'Serial was not deleted, please try again.',
+            'checked_out' => 'Cannot delete a serial that is currently checked out.',
+        ],
     ],
 
 ];

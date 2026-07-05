@@ -16,4 +16,13 @@ return [
     'exclude_deleted' => 'Exclude Deleted Components',
     'include_deleted' => 'Include Deleted Components',
     'only_deleted' => 'Only Deleted Components',
+    'serial_numbers' => 'Individual Units / Serials',
+    'serial_numbers_help' => 'Each row represents one physical unit. Add serial numbers with their own purchase date and invoice number when they were procured in separate batches.',
+    'add_unit' => 'Add Another Unit',
+    'invoice_number' => 'Invoice Number',
+    'serials' => 'Serials',
+    'edit_serial' => 'Edit Serial',
+    'select_serial' => 'Select Specific Serial',
+    'select_serial_optional' => 'Bulk checkout (no specific serial)',
+    'select_serial_help' => 'Optional. When a serial is selected, quantity is locked to 1.',
 ];

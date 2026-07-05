@@ -8,9 +8,16 @@ use Illuminate\Support\Facades\Gate;
 
 class StoreComponentRequest extends ImageUploadRequest
 {
+    use ValidatesComponentSerialInput;
+
     public function authorize(): bool
     {
         return Gate::allows('create', Component::class);
+    }
+
+    public function rules(): array
+    {
+        return array_merge(parent::rules(), $this->componentSerialRules());
     }
 
     public function prepareForValidation(): void

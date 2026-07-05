@@ -3,6 +3,7 @@
 namespace Tests;
 
 use App\Http\Middleware\SecurityHeaders;
+use App\Http\Middleware\VerifyCsrfToken;
 use App\Models\Asset;
 use App\Models\Company;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
@@ -28,6 +29,7 @@ abstract class TestCase extends BaseTestCase
 
     private array $globallyDisabledMiddleware = [
         SecurityHeaders::class,
+        VerifyCsrfToken::class,
     ];
 
     protected function setUp(): void

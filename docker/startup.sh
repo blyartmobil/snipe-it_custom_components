@@ -106,6 +106,7 @@ then
         sed -i \
             -e "s/^;\? *upload_max_filesize *=.*/upload_max_filesize = ${PHP_UPLOAD_LIMIT}M/" \
             -e "s/^;\? *post_max_size *=.*/post_max_size = ${PHP_UPLOAD_LIMIT}M/" \
+            -e "s/^;\? *memory_limit *=.*/memory_limit = ${PHP_UPLOAD_LIMIT}M/" \
             "$ini"
     done
 fi

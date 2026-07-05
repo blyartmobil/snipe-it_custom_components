@@ -23,6 +23,7 @@ class ComponentAssignment extends Model
         'assigned_to',
         'assigned_type',
         'note',
+        'component_serial_id',
     ];
 
     protected $presenter = ComponentPresenter::class;
@@ -41,6 +42,11 @@ class ComponentAssignment extends Model
     public function component()
     {
         return $this->belongsTo(Component::class)->withTrashed();
+    }
+
+    public function componentSerial()
+    {
+        return $this->belongsTo(ComponentSerial::class, 'component_serial_id')->withTrashed();
     }
 
     public function components()

@@ -6,6 +6,7 @@ use App\Models\Asset;
 use App\Models\Category;
 use App\Models\Company;
 use App\Models\Component;
+use App\Models\ComponentSerial;
 use App\Models\Location;
 use App\Models\User;
 use Tests\TestCase;
@@ -146,5 +147,66 @@ class ComponentTest extends TestCase
 
         $component->remaining = 15;
         $this->assertEquals(100.0, $component->percentRemaining());
+    }
+
+    public function test_a_component_has_many_serials()
+    {
+        $component = Component::factory()->create();
+        ComponentSerial::factory()->count(2)->for($component)->create();
+
+        $this->assertCount(2, $component->serials);
+        $this->assertInstanceOf(ComponentSerial::class, $component->serials->first());
+    }
+
+    public function test_sync_serials_from_text_creates_unique_serial_records()
+    {
+        $component = Component::factory()->create(['qty' => 1]);
+
+        $added = $component->syncSerialsFromText("SN001\nSN002\nSN001");
+
+        $this->assertEquals(2, $added);
+        $this->assertEquals(2, $component->fresh()->qty);
+        $this->assertCount(2, $component->fresh()->serials);
+    }
+
+    public function test_sync_serials_from_input_stores_purchase_metadata()
+    {
+        $component = Component::factory()->create(['qty' => 1]);
+
+        $added = $component->syncSerialsFromInput([
+            [
+                'serial' => 'SN100',
+                'purchase_date' => '2025-06-01',
+                'invoice_number' => 'INV-500',
+            ],
+        ]);
+
+        $this->assertEquals(1, $added);
+        $this->assertDatabaseHas('component_serials', [
+            'component_id' => $component->id,
+            'serial' => 'SN100',
+            'purchase_date' => '2025-06-01',
+            'invoice_number' => 'INV-500',
+        ]);
+    }
+
+    public function test_available_serials_excludes_checked_out_units()
+    {
+        $component = Component::factory()->create(['qty' => 2]);
+        $availableSerial = ComponentSerial::factory()->for($component)->create(['serial' => 'available']);
+        $checkedOutSerial = ComponentSerial::factory()->for($component)->create(['serial' => 'checked-out']);
+        $asset = Asset::factory()->create();
+
+        $component->assets()->attach($component->id, [
+            'component_id' => $component->id,
+            'asset_id' => $asset->id,
+            'assigned_qty' => 1,
+            'component_serial_id' => $checkedOutSerial->id,
+        ]);
+
+        $available = $component->availableSerials()->pluck('id')->all();
+
+        $this->assertContains($availableSerial->id, $available);
+        $this->assertNotContains($checkedOutSerial->id, $available);
     }
 }

@@ -202,6 +202,71 @@ class ComponentPresenter extends Presenter
         return json_encode($layout);
     }
 
+    public static function serialsTableLayout()
+    {
+        $layout = [
+            [
+                'field' => 'serial',
+                'searchable' => true,
+                'sortable' => true,
+                'title' => trans('admin/hardware/form.serial'),
+                'visible' => true,
+            ],
+            [
+                'field' => 'purchase_date',
+                'searchable' => false,
+                'sortable' => true,
+                'title' => trans('general.purchase_date'),
+                'visible' => true,
+                'formatter' => 'dateDisplayFormatter',
+            ],
+            [
+                'field' => 'invoice_number',
+                'searchable' => true,
+                'sortable' => true,
+                'title' => trans('admin/components/general.invoice_number'),
+                'visible' => true,
+            ],
+            [
+                'field' => 'status',
+                'searchable' => false,
+                'sortable' => false,
+                'title' => trans('general.status'),
+                'visible' => true,
+                'formatter' => 'componentSerialStatusFormatter',
+            ],
+            [
+                'field' => 'assigned_asset',
+                'searchable' => false,
+                'sortable' => false,
+                'title' => trans('general.assigned_to'),
+                'visible' => true,
+                'formatter' => 'polymorphicItemFormatter',
+            ],
+            [
+                'field' => 'notes',
+                'searchable' => true,
+                'sortable' => true,
+                'title' => trans('general.notes'),
+                'visible' => true,
+                'formatter' => 'notesFormatter',
+            ],
+            [
+                'field' => 'available_actions',
+                'searchable' => false,
+                'sortable' => false,
+                'switchable' => false,
+                'title' => trans('table.actions'),
+                'visible' => true,
+                'formatter' => 'componentSerialActionsFormatter',
+                'printIgnore' => true,
+                'class' => 'hidden-print',
+            ],
+        ];
+
+        return json_encode($layout);
+    }
+
     public static function checkedOut()
     {
         $layout = [

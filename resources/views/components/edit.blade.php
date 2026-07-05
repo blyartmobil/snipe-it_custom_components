@@ -37,11 +37,99 @@
 
             <x-input.minimum-quantity :item="$item" />
 
-            <x-form.row
-                :label="trans('admin/hardware/form.serial')"
-                :$item
-                name="serial"
-            />
+            @php
+                $serialRows = old('serials');
+
+                if ($serialRows === null) {
+                    if ($item->id && $item->serials->count() > 0) {
+                        $serialRows = $item->serials->map(fn ($serial) => [
+                            'id' => $serial->id,
+                            'serial' => $serial->serial,
+                            'purchase_date' => $serial->purchase_date ? $serial->purchase_date->format('Y-m-d') : '',
+                            'invoice_number' => $serial->invoice_number,
+                        ])->values()->all();
+                    } else {
+                        $serialRows = [[
+                            'id' => '',
+                            'serial' => '',
+                            'purchase_date' => '',
+                            'invoice_number' => '',
+                        ]];
+                    }
+                }
+
+                $serialRowCount = count($serialRows);
+            @endphp
+
+            <div class="form-group {{ $errors->has('serials') || $errors->has('serials.*.serial') ? 'has-error' : '' }}">
+                <label class="col-md-3 control-label">{{ trans('admin/components/general.serial_numbers') }}</label>
+                <div class="col-md-8">
+                    <div class="serial-units-wrapper">
+                        @foreach ($serialRows as $index => $serialRow)
+                            <div class="serial-unit-row panel panel-default" style="padding: 15px; margin-bottom: 10px;">
+                                @if (! empty($serialRow['id']))
+                                    <input type="hidden" name="serials[{{ $index }}][id]" value="{{ $serialRow['id'] }}">
+                                @endif
+
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">{{ trans('admin/hardware/form.serial') }}</label>
+                                    <div class="col-md-7">
+                                        <input
+                                            type="text"
+                                            class="form-control"
+                                            name="serials[{{ $index }}][serial]"
+                                            value="{{ $serialRow['serial'] ?? '' }}"
+                                        >
+                                        {!! $errors->first('serials.'.$index.'.serial', '<span class="alert-msg" aria-hidden="true"><i class="fas fa-times" aria-hidden="true"></i> :message</span>') !!}
+                                    </div>
+                                    @if ($index > 0)
+                                        <div class="col-md-2">
+                                            <button type="button" class="btn btn-sm btn-default remove-serial-row">
+                                                <i class="fas fa-minus" aria-hidden="true"></i>
+                                                <span class="sr-only">{{ trans('general.delete') }}</span>
+                                            </button>
+                                        </div>
+                                    @endif
+                                </div>
+
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">{{ trans('general.purchase_date') }}</label>
+                                    <div class="col-md-4">
+                                        <input
+                                            type="date"
+                                            class="form-control"
+                                            name="serials[{{ $index }}][purchase_date]"
+                                            value="{{ $serialRow['purchase_date'] ?? '' }}"
+                                        >
+                                        {!! $errors->first('serials.'.$index.'.purchase_date', '<span class="alert-msg" aria-hidden="true"><i class="fas fa-times" aria-hidden="true"></i> :message</span>') !!}
+                                    </div>
+                                </div>
+
+                                <div class="form-group" style="margin-bottom: 0;">
+                                    <label class="col-md-3 control-label">{{ trans('admin/components/general.invoice_number') }}</label>
+                                    <div class="col-md-7">
+                                        <input
+                                            type="text"
+                                            class="form-control"
+                                            name="serials[{{ $index }}][invoice_number]"
+                                            value="{{ $serialRow['invoice_number'] ?? '' }}"
+                                        >
+                                        {!! $errors->first('serials.'.$index.'.invoice_number', '<span class="alert-msg" aria-hidden="true"><i class="fas fa-times" aria-hidden="true"></i> :message</span>') !!}
+                                    </div>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+
+                    <button type="button" class="btn btn-sm btn-default add-serial-row">
+                        <i class="fas fa-plus" aria-hidden="true"></i>
+                        {{ trans('admin/components/general.add_unit') }}
+                    </button>
+
+                    <p class="help-block">{{ trans('admin/components/general.serial_numbers_help') }}</p>
+                    {!! $errors->first('serials', '<span class="alert-msg" aria-hidden="true"><i class="fas fa-times" aria-hidden="true"></i> :message</span>') !!}
+                </div>
+            </div>
 
             <x-input.manufacturer-select
                 :label="trans('general.manufacturer')"
@@ -124,4 +212,60 @@
 
 </x-container>
 
+@stop
+
+@section('moar_scripts')
+<script nonce="{{ csrf_token() }}">
+    $(document).ready(function () {
+        var serialRowIndex = {{ (int) $serialRowCount }};
+        var maxSerialRows = 100;
+        var wrapper = $('.serial-units-wrapper');
+
+        function serialRowHtml(index) {
+            return ''
+                + '<div class="serial-unit-row panel panel-default" style="padding: 15px; margin-bottom: 10px;">'
+                + '<div class="form-group">'
+                + '<label class="col-md-3 control-label">{{ trans('admin/hardware/form.serial') }}</label>'
+                + '<div class="col-md-7">'
+                + '<input type="text" class="form-control" name="serials[' + index + '][serial]" value="">'
+                + '</div>'
+                + '<div class="col-md-2">'
+                + '<button type="button" class="btn btn-sm btn-default remove-serial-row">'
+                + '<i class="fas fa-minus" aria-hidden="true"></i>'
+                + '<span class="sr-only">{{ trans('general.delete') }}</span>'
+                + '</button>'
+                + '</div>'
+                + '</div>'
+                + '<div class="form-group">'
+                + '<label class="col-md-3 control-label">{{ trans('general.purchase_date') }}</label>'
+                + '<div class="col-md-4">'
+                + '<input type="date" class="form-control" name="serials[' + index + '][purchase_date]" value="">'
+                + '</div>'
+                + '</div>'
+                + '<div class="form-group" style="margin-bottom: 0;">'
+                + '<label class="col-md-3 control-label">{{ trans('admin/components/general.invoice_number') }}</label>'
+                + '<div class="col-md-7">'
+                + '<input type="text" class="form-control" name="serials[' + index + '][invoice_number]" value="">'
+                + '</div>'
+                + '</div>'
+                + '</div>';
+        }
+
+        $('.add-serial-row').on('click', function (e) {
+            e.preventDefault();
+
+            if (serialRowIndex >= maxSerialRows) {
+                return;
+            }
+
+            wrapper.append(serialRowHtml(serialRowIndex));
+            serialRowIndex++;
+        });
+
+        wrapper.on('click', '.remove-serial-row', function (e) {
+            e.preventDefault();
+            $(this).closest('.serial-unit-row').remove();
+        });
+    });
+</script>
 @stop

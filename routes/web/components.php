@@ -29,6 +29,14 @@ Route::group(['prefix' => 'components', 'middleware' => ['auth']], function () {
         [Components\ComponentsController::class, 'getClone']
     )->name('components.clone.create');
 
+    Route::put('{component}/serials/{component_serial}',
+        [Components\ComponentSerialsController::class, 'update']
+    )->name('components.serials.update');
+
+    Route::delete('{component}/serials/{component_serial}',
+        [Components\ComponentSerialsController::class, 'destroy']
+    )->name('components.serials.destroy');
+
 
 
 });

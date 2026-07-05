@@ -7,6 +7,7 @@ use App\Helpers\Helper;
 use App\Http\Controllers\Controller;
 use App\Models\Asset;
 use App\Models\Component;
+use App\Models\ComponentSerial;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -18,81 +19,77 @@ class ComponentCheckoutController extends Controller
     /**
      * Returns a view that allows the checkout of a component to an asset.
      *
-     * @author [A. Gianotto] [<snipe@snipe.net>]
-     *
-     * @see ComponentCheckoutController::store() method that stores the data.
-     * @since [v3.0]
-     *
-     * @param  int  $id
-     * @return View
-     *
      * @throws AuthorizationException
      */
-    public function create($id)
+    public function create($id): View|RedirectResponse
     {
-
         if ($component = Component::find($id)) {
 
             $this->authorize('checkout', $component);
 
-            // Make sure the category is valid
             if ($component->category) {
 
-                // Make sure there is at least one available to checkout
                 if ($component->numRemaining() <= 0) {
                     return redirect()->route('components.index')
                         ->with('error', trans('admin/components/message.checkout.unavailable'));
                 }
 
-                // Return the checkout view
-                return view('components/checkout', compact('component'))
+                $availableSerials = $component->availableSerials()->orderBy('serial')->get();
+
+                return view('components/checkout', compact('component', 'availableSerials'))
                     ->with('snipe_component', $component);
             }
 
-            // Invalid category
             return redirect()->route('components.edit', ['component' => $component->id])
                 ->with('error', trans('general.invalid_item_category_single', ['type' => trans('general.component')]));
         }
 
-        // Not found
         return redirect()->route('components.index')->with('error', trans('admin/components/message.not_found'));
-
     }
 
     /**
      * Validate and store checkout data.
      *
-     * @author [A. Gianotto] [<snipe@snipe.net>]
-     *
-     * @see ComponentCheckoutController::create() method that returns the form.
-     * @since [v3.0]
-     *
-     * @param  int  $componentId
-     * @return RedirectResponse
-     *
      * @throws AuthorizationException
      */
-    public function store(Request $request, $componentId)
+    public function store(Request $request, $componentId): RedirectResponse
     {
-        // Check if the component exists
         if (! $component = Component::find($componentId)) {
-            // Redirect to the component management page with error
             return redirect()->route('components.index')->with('error', trans('admin/components/message.not_found'));
         }
 
         $this->authorize('checkout', $component);
 
+        $isSerializedCheckout = $request->filled('component_serial_id');
+        $assignedQty = $isSerializedCheckout ? 1 : (int) $request->input('assigned_qty');
         $max_to_checkout = $component->numRemaining();
 
-        // Make sure there are at least the requested number of components available to checkout
-        if ($max_to_checkout < $request->input('assigned_qty')) {
-            return redirect()->back()->withInput()->with('error', trans('admin/components/message.checkout.unavailable', ['remaining' => $max_to_checkout, 'requested' => $request->input('assigned_qty')]));
+        if ($isSerializedCheckout) {
+            $serial = ComponentSerial::where('id', $request->input('component_serial_id'))
+                ->where('component_id', $component->id)
+                ->first();
+
+            if (! $serial || $serial->isCheckedOut()) {
+                return redirect()->back()->withInput()->with('error', trans('admin/components/message.checkout.serial_unavailable'));
+            }
         }
 
-        $validator = Validator::make($request->all(), [
+        if ($max_to_checkout < $assignedQty) {
+            return redirect()->back()->withInput()->with('error', trans('admin/components/message.checkout.unavailable', ['remaining' => $max_to_checkout, 'requested' => $assignedQty]));
+        }
+
+        $validatorRules = [
             'asset_id' => 'required|exists:assets,id',
-            'assigned_qty' => "required|numeric|min:1|digits_between:1,$max_to_checkout",
-        ]);
+        ];
+
+        if ($isSerializedCheckout) {
+            $validatorRules['component_serial_id'] = 'required|integer|exists:component_serials,id';
+            $validatorRules['assigned_qty'] = 'nullable|numeric|min:1|max:1';
+        } else {
+            $validatorRules['assigned_qty'] = "required|numeric|min:1|digits_between:1,$max_to_checkout";
+        }
+
+        $validator = Validator::make($request->all(), $validatorRules);
 
         if ($validator->fails()) {
             return redirect()->back()
@@ -100,7 +97,6 @@ class ComponentCheckoutController extends Controller
                 ->withInput();
         }
 
-        // Check if the asset exists
         $asset = Asset::find($request->input('asset_id'));
 
         if (! $component->canCheckoutTo($asset)) {
@@ -111,18 +107,23 @@ class ComponentCheckoutController extends Controller
             ]));
         }
 
-        $component->checkout_qty = $request->input('assigned_qty');
-
-        // Update the component data
+        $component->checkout_qty = $assignedQty;
         $component->asset_id = $request->input('asset_id');
-        $component->assets()->attach($component->id, [
+
+        $pivotData = [
             'component_id' => $component->id,
             'created_by' => auth()->user()->id,
             'created_at' => date('Y-m-d H:i:s'),
             'assigned_qty' => $component->checkout_qty,
             'asset_id' => $request->input('asset_id'),
             'note' => $request->input('note'),
-        ]);
+        ];
+
+        if ($isSerializedCheckout) {
+            $pivotData['component_serial_id'] = $request->input('component_serial_id');
+        }
+
+        $component->assets()->attach($component->id, $pivotData);
 
         event(new CheckoutableCheckedOut(
             $component,

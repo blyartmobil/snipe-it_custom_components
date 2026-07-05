@@ -87,7 +87,6 @@ class ComponentsController extends Controller
         $component->company_id = Company::getIdForCurrentUser($request->input('company_id'));
         $component->order_number = $request->input('order_number', null);
         $component->min_amt = $request->input('min_amt', null);
-        $component->serial = $request->input('serial', null);
         $component->purchase_date = $request->input('purchase_date', null);
         $component->purchase_cost = $request->input('purchase_cost', null);
         $component->qty = $request->input('qty');
@@ -103,6 +102,8 @@ class ComponentsController extends Controller
         }
 
         if ($component->save()) {
+            $component->syncSerialsFromInput($request->input('serials'));
+
             return Helper::getRedirectOption($request, $component->id, 'Components')
                 ->with('success', trans('admin/components/message.create.success'));
         }
@@ -130,7 +131,7 @@ class ComponentsController extends Controller
         session()->put('url.intended', url()->previous());
 
         return view('components/edit')
-            ->with('item', $component)
+            ->with('item', $component->load('serials'))
             ->with('category_type', 'component');
     }
 
@@ -162,7 +163,6 @@ class ComponentsController extends Controller
         $component->company_id = Company::getIdForCurrentUser($request->input('company_id'));
         $component->order_number = $request->input('order_number');
         $component->min_amt = $request->input('min_amt');
-        $component->serial = $request->input('serial');
         $component->purchase_date = $request->input('purchase_date');
         $component->purchase_cost = request('purchase_cost');
         $component->qty = $request->input('qty');
@@ -173,6 +173,8 @@ class ComponentsController extends Controller
         session()->put(['redirect_option' => $request->input('redirect_option')]);
 
         if ($component->save()) {
+            $component->syncSerialsFromInput($request->input('serials'));
+
             return Helper::getRedirectOption($request, $component->id, 'Components')
                 ->with('success', trans('admin/components/message.update.success'));
         }

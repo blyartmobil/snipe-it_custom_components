@@ -163,7 +163,46 @@ class Component extends SnipeModel
      */
     public function assets()
     {
-        return $this->belongsToMany(Asset::class, 'components_assets')->withPivot('id', 'assigned_qty', 'created_at', 'created_by', 'note');
+        return $this->belongsToMany(Asset::class, 'components_assets')->withPivot('id', 'assigned_qty', 'created_at', 'created_by', 'note', 'component_serial_id');
+    }
+
+    /**
+     * Individual serialized units belonging to this component.
+     */
+    public function serials()
+    {
+        return $this->hasMany(ComponentSerial::class);
+    }
+
+    /**
+     * Serialized units that are not currently checked out.
+     */
+    public function availableSerials()
+    {
+        $checkedOutIds = \Illuminate\Support\Facades\DB::table('components_assets')
+            ->where('component_id', $this->id)
+            ->whereNotNull('component_serial_id')
+            ->pluck('component_serial_id');
+
+        return $this->serials()->whereNotIn('id', $checkedOutIds);
+    }
+
+    /**
+     * Ensure qty covers all serialized units after adding serials from textarea input.
+     */
+    public function syncSerialsFromText(?string $text): int
+    {
+        return ComponentSerial::addSerialsFromText($this, $text);
+    }
+
+    /**
+     * Create or update serialized units from structured repeater input.
+     *
+     * @param  array<int, array<string, mixed>>|null  $rows
+     */
+    public function syncSerialsFromInput(?array $rows): int
+    {
+        return ComponentSerial::syncForComponent($this, $rows);
     }
 
     protected function calculatedPurchaseCost(): Attribute
@@ -318,7 +357,7 @@ class Component extends SnipeModel
     {
 
         return $this->belongsToMany(Asset::class, 'components_assets')
-            ->withPivot('id', 'assigned_qty', 'created_at', 'created_by', 'note')
+            ->withPivot('id', 'assigned_qty', 'created_at', 'created_by', 'note', 'component_serial_id')
             ->withoutGlobalScope(new CompanyableScope);
 
     }
@@ -378,7 +417,21 @@ class Component extends SnipeModel
      */
     public function numRemaining()
     {
-        return $this->qty - $this->numCheckedOut();
+        $remaining = $this->qty - $this->numCheckedOut();
+
+        if ($this->relationLoaded('serials') || $this->serials()->exists()) {
+            $availableSerials = $this->availableSerials()->count();
+            $bulkPool = max(0, $this->qty - $this->serials()->count());
+            $bulkCheckedOut = (int) \Illuminate\Support\Facades\DB::table('components_assets')
+                ->where('component_id', $this->id)
+                ->whereNull('component_serial_id')
+                ->sum('assigned_qty');
+            $bulkRemaining = max(0, $bulkPool - $bulkCheckedOut);
+
+            return max(0, min($remaining, $availableSerials + $bulkRemaining));
+        }
+
+        return max(0, $remaining);
     }
 
     public function totalCostSum()

@@ -261,6 +261,27 @@ Route::group(['prefix' => 'v1', 'middleware' => ['api', 'api-throttle:api']], fu
             ]
         )->name('api.components.assets');
 
+        Route::get('{component}/serials',
+            [
+                Api\ComponentSerialsController::class,
+                'index',
+            ]
+        )->name('api.components.serials.index');
+
+        Route::put('{component}/serials/{component_serial}',
+            [
+                Api\ComponentSerialsController::class,
+                'update',
+            ]
+        )->name('api.components.serials.update');
+
+        Route::delete('{component}/serials/{component_serial}',
+            [
+                Api\ComponentSerialsController::class,
+                'destroy',
+            ]
+        )->name('api.components.serials.destroy');
+
     });
     Route::post('components/{id}/checkin',
         [
