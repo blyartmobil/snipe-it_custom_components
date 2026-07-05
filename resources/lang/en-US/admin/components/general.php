@@ -22,6 +22,8 @@ return [
     'invoice_number' => 'Invoice Number',
     'serials' => 'Serials',
     'edit_serial' => 'Edit Serial',
+    'bulk_barcode_import' => 'Bulk Barcode Import',
+    'bulk_barcode_import_help' => 'Set default purchase metadata below, then scan barcodes to queue individual units before committing.',
     'select_serial' => 'Select Specific Serial',
     'select_serial_optional' => 'Bulk checkout (no specific serial)',
     'select_serial_help' => 'Optional. When a serial is selected, quantity is locked to 1.',

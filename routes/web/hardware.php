@@ -38,6 +38,15 @@ Route::group(
                 ->push('Quickscan Checkin', route('hardware/quickscancheckin'))
             );
 
+        Route::get('bulk-barcode', [AssetsController::class, 'showBulkBarcode'])
+            ->name('hardware.bulk-barcode.show')
+            ->breadcrumbs(fn (Trail $trail) => $trail->parent('hardware.index')
+                ->push(trans('admin/hardware/general.bulk_barcode_import'), route('hardware.bulk-barcode.show'))
+            );
+
+        Route::post('bulk-barcode', [AssetsController::class, 'storeBulkBarcode'])
+            ->name('hardware.bulk-barcode-save');
+
         Route::get('requested', [AssetsController::class, 'getRequestedIndex'])
             ->name('assets.requested')
             ->breadcrumbs(fn (Trail $trail) => $trail->parent('hardware.index')

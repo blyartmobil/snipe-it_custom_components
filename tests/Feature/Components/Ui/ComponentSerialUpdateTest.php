@@ -27,6 +27,7 @@ class ComponentSerialUpdateTest extends TestCase
                 'notes' => 'updated notes',
                 'invoice_number' => 'INV-200',
                 'purchase_date' => '2024-02-20',
+                'purchase_cost' => '83.52',
             ])
             ->assertRedirect(route('components.show', $component).'#serials')
             ->assertSessionHas('success');
@@ -37,6 +38,7 @@ class ComponentSerialUpdateTest extends TestCase
         $this->assertSame('updated notes', $serial->notes);
         $this->assertSame('INV-200', $serial->invoice_number);
         $this->assertSame('2024-02-20', $serial->purchase_date->format('Y-m-d'));
+        $this->assertSame(83.52, (float) $serial->purchase_cost);
     }
 
     public function test_component_serial_delete_redirects_to_serials_tab(): void

@@ -178,6 +178,7 @@ class ComponentTest extends TestCase
                 'serial' => 'SN100',
                 'purchase_date' => '2025-06-01',
                 'invoice_number' => 'INV-500',
+                'purchase_cost' => '55.99',
             ],
         ]);
 
@@ -187,7 +188,26 @@ class ComponentTest extends TestCase
             'serial' => 'SN100',
             'purchase_date' => '2025-06-01',
             'invoice_number' => 'INV-500',
+            'purchase_cost' => 55.99,
         ]);
+    }
+
+    public function test_sync_serials_from_input_stores_formatted_purchase_cost()
+    {
+        $component = Component::factory()->create(['qty' => 1]);
+
+        $added = $component->syncSerialsFromInput([
+            [
+                'serial' => 'SN101',
+                'purchase_cost' => '$1,200.50',
+            ],
+        ]);
+
+        $this->assertEquals(1, $added);
+
+        $serial = $component->serials()->where('serial', 'SN101')->first();
+        $this->assertNotNull($serial);
+        $this->assertSame(1200.50, (float) $serial->purchase_cost);
     }
 
     public function test_available_serials_excludes_checked_out_units()

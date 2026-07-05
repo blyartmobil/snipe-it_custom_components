@@ -4,13 +4,16 @@ namespace App\Http\Controllers\Components;
 
 use App\Helpers\Helper;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\BulkComponentBarcodeImportRequest;
 use App\Http\Requests\StoreComponentRequest;
 use App\Http\Requests\UpdateComponentRequest;
 use App\Models\Company;
 use App\Models\Component;
+use App\Models\ComponentSerial;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
@@ -252,5 +255,57 @@ class ComponentsController extends Controller
         return view('components/edit')
             ->with('item', $cloned_component)
             ->with('component', $cloned_component);
+    }
+
+    /**
+     * @throws AuthorizationException
+     */
+    public function showBulkBarcode(Component $component): View
+    {
+        $this->authorize('update', $component);
+
+        return view('components/bulk-barcode')->with('snipe_component', $component);
+    }
+
+    /**
+     * @throws AuthorizationException
+     */
+    public function storeBulkBarcode(BulkComponentBarcodeImportRequest $request, Component $component): RedirectResponse
+    {
+        $this->authorize('update', $component);
+
+        $redirectUrl = $request->input('redirect_url', route('components.show', $component).'#serials');
+        $rows = collect($request->validated('scanned_items'))
+            ->map(fn (array $item) => [
+                'serial' => $item['barcode'],
+                'purchase_date' => $item['purchase_date'] ?? null,
+                'invoice_number' => $item['invoice_number'] ?? null,
+                'purchase_cost' => $item['purchase_cost'] ?? null,
+            ])
+            ->all();
+
+        DB::beginTransaction();
+
+        try {
+            foreach ($rows as $row) {
+                $component->serials()->create(ComponentSerial::normalizeRowAttributes($row));
+            }
+
+            ComponentSerial::ensureQuantityCoversSerials($component);
+
+            DB::commit();
+        } catch (\Throwable $exception) {
+            DB::rollBack();
+            Log::error($exception);
+
+            return redirect()
+                ->back()
+                ->withInput()
+                ->with('error', trans('admin/components/message.serial.bulk_import.error'));
+        }
+
+        return redirect()
+            ->to($redirectUrl)
+            ->with('success', trans('admin/components/message.serial.bulk_import.success', ['count' => count($rows)]));
     }
 }

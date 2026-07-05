@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Assets;
 use App\Events\CheckoutableCheckedIn;
 use App\Helpers\Helper;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\BulkAssetImportRequest;
 use App\Http\Requests\CreateMultipleAssetRequest;
 use App\Http\Requests\ImageUploadRequest;
 use App\Http\Requests\UploadFileRequest;
@@ -95,6 +96,83 @@ class AssetsController extends Controller
         }
 
         return $view;
+    }
+
+    /**
+     * @throws \Illuminate\Auth\Access\AuthorizationException
+     */
+    public function showBulkBarcode(): View
+    {
+        $this->authorize('create', Asset::class);
+
+        return view('hardware/bulk-barcode')
+            ->with('statuslabel_list', Helper::statusLabelList());
+    }
+
+    public function storeBulkBarcode(BulkAssetImportRequest $request): RedirectResponse
+    {
+        $this->authorize('create', Asset::class);
+
+        $settings = Setting::getSettings();
+
+        if ($settings->auto_increment_assets != '1') {
+            return redirect()
+                ->back()
+                ->withInput()
+                ->with('error', trans('admin/hardware/message.bulk_barcode.auto_increment_required'));
+        }
+
+        $redirectUrl = $request->input('redirect_url', route('hardware.index'));
+        $companyId = Company::getIdForCurrentUser($request->input('company_id'));
+        $items = $request->validated('scanned_items');
+
+        DB::beginTransaction();
+
+        try {
+            foreach ($items as $item) {
+                $asset = new Asset;
+                $asset->model_id = $request->input('model_id');
+                $asset->status_id = $request->input('status_id');
+                $asset->company_id = $companyId;
+                $asset->rtd_location_id = $request->input('rtd_location_id');
+                $asset->location_id = $request->input('rtd_location_id');
+                $asset->serial = $item['barcode'];
+                $asset->asset_tag = Asset::autoincrement_asset();
+                $asset->created_by = auth()->id();
+
+                if (! $asset->asset_tag) {
+                    throw new \RuntimeException(trans('admin/hardware/message.bulk_barcode.auto_increment_required'));
+                }
+
+                if (! empty($settings->audit_interval)) {
+                    $asset->next_audit_date = Carbon::now()->addMonths((int) $settings->audit_interval)->toDateString();
+                }
+
+                if ($asset->isValid() && $asset->save()) {
+                    continue;
+                }
+
+                $asset->throwValidationException();
+            }
+
+            DB::commit();
+        } catch (\Throwable $exception) {
+            DB::rollBack();
+            Log::error($exception);
+
+            if ($exception instanceof \Illuminate\Validation\ValidationException) {
+                throw $exception;
+            }
+
+            return redirect()
+                ->back()
+                ->withInput()
+                ->with('error', trans('admin/hardware/message.bulk_barcode.error'));
+        }
+
+        return redirect()
+            ->to($redirectUrl)
+            ->with('success', trans('admin/hardware/message.bulk_barcode.success', ['count' => count($items)]));
     }
 
     /**

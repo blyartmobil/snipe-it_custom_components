@@ -38,6 +38,11 @@ return [
 
     'serial' => [
         'not_found' => 'Component serial not found.',
+        'bulk_import' => [
+            'success' => ':count serial(s) imported successfully.',
+            'error' => 'Serials were not imported, please try again.',
+            'duplicate_in_batch' => 'The scanned queue contains duplicate barcodes.',
+        ],
         'update' => [
             'success' => 'Serial updated successfully.',
             'error' => 'Serial was not updated, please try again.',

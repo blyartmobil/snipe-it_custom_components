@@ -7,6 +7,8 @@ return [
     'asset' => 'Asset',
     'bulk_checkout' => 'Bulk Checkout',
     'bulk_checkin' => 'Bulk Checkin',
+    'bulk_barcode_import' => 'Bulk Barcode Import',
+    'bulk_barcode_import_help' => 'Choose the asset model and status above, then scan serial numbers to queue assets before committing.',
     'checkin' => 'Checkin Asset',
     'checkin_assets' => 'Checkin Assets',
     'checkout' => 'Checkout Asset',

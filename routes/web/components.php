@@ -29,6 +29,14 @@ Route::group(['prefix' => 'components', 'middleware' => ['auth']], function () {
         [Components\ComponentsController::class, 'getClone']
     )->name('components.clone.create');
 
+    Route::get('{component}/bulk-barcode',
+        [Components\ComponentsController::class, 'showBulkBarcode']
+    )->name('components.bulk-barcode.show');
+
+    Route::post('{component}/bulk-barcode',
+        [Components\ComponentsController::class, 'storeBulkBarcode']
+    )->name('components.bulk-barcode-save');
+
     Route::put('{component}/serials/{component_serial}',
         [Components\ComponentSerialsController::class, 'update']
     )->name('components.serials.update');

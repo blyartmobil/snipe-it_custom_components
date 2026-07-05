@@ -1,5 +1,6 @@
 <?php
 
+use Database\Migrations\Concerns\BackfillsComponentSerialMetadata;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -16,18 +17,29 @@ use Illuminate\Support\Facades\Schema;
  */
 return new class extends Migration
 {
+    use BackfillsComponentSerialMetadata;
+
     private const COMPONENT_CLASS = 'App\\Models\\Component';
 
     public function up(): void
     {
-        if (! Schema::hasTable('component_serials')) {
+        if (! $this->componentSerialsTableExists()) {
             return;
         }
 
         $components = DB::table('components')
             ->whereNull('deleted_at')
             ->orderBy('id')
-            ->get(['id', 'name', 'company_id', 'qty', 'serial']);
+            ->get([
+                'id',
+                'name',
+                'company_id',
+                'qty',
+                'serial',
+                'purchase_date',
+                'purchase_cost',
+                'order_number',
+            ]);
 
         $groups = $components->groupBy(fn ($row) => $this->groupKey($row->name, $row->company_id));
 
@@ -38,6 +50,8 @@ return new class extends Migration
 
             $this->consolidateGroup($group);
         }
+
+        $this->backfillComponentSerialMetadataFromComponents();
     }
 
     public function down(): void
@@ -62,7 +76,7 @@ return new class extends Migration
         $canonicalSerial = trim((string) $canonical->serial);
 
         if ($canonicalSerial !== '') {
-            $serialId = $this->findOrCreateSerial($canonical->id, $canonicalSerial);
+            $serialId = $this->findOrCreateSerial($canonical, $canonicalSerial);
             $this->linkCheckoutToSerial($canonical->id, $serialId);
         }
 
@@ -90,7 +104,7 @@ return new class extends Migration
         $legacySerial = trim((string) $duplicate->serial);
 
         if ($legacySerial !== '') {
-            $legacySerialId = $this->findOrCreateSerial($canonicalId, $legacySerial);
+            $legacySerialId = $this->findOrCreateSerial($duplicate, $legacySerial);
         }
 
         $serialIds = DB::table('component_serials')
@@ -99,7 +113,7 @@ return new class extends Migration
             ->pluck('id');
 
         foreach ($serialIds as $serialId) {
-            $this->reassignSerial((int) $serialId, $canonicalId);
+            $this->reassignSerial((int) $serialId, $canonicalId, $duplicate);
         }
 
         DB::table('components_assets')
@@ -124,7 +138,7 @@ return new class extends Migration
             ]);
     }
 
-    private function reassignSerial(int $serialId, int $canonicalId): void
+    private function reassignSerial(int $serialId, int $canonicalId, object $sourceComponent): void
     {
         $serial = DB::table('component_serials')->where('id', $serialId)->first();
 
@@ -139,6 +153,20 @@ return new class extends Migration
             ->value('id');
 
         if ($existingOnCanonical) {
+            $existingSerial = DB::table('component_serials')->where('id', $existingOnCanonical)->first();
+
+            if ($existingSerial) {
+                $updates = $this->mergeSerialAttributesFromComponent($existingSerial, $sourceComponent);
+
+                if ($updates !== []) {
+                    $updates['updated_at'] = now();
+
+                    DB::table('component_serials')
+                        ->where('id', $existingOnCanonical)
+                        ->update($updates);
+                }
+            }
+
             DB::table('components_assets')
                 ->where('component_serial_id', $serialId)
                 ->update(['component_serial_id' => $existingOnCanonical]);
@@ -150,42 +178,51 @@ return new class extends Migration
             return;
         }
 
-        DB::table('component_serials')
-            ->where('id', $serialId)
-            ->update([
+        $updates = array_merge(
+            [
                 'component_id' => $canonicalId,
                 'updated_at' => now(),
-            ]);
+            ],
+            $this->mergeSerialAttributesFromComponent($serial, $sourceComponent)
+        );
+
+        DB::table('component_serials')
+            ->where('id', $serialId)
+            ->update($updates);
     }
 
-    private function findOrCreateSerial(int $componentId, string $serial): int
+    private function findOrCreateSerial(object $component, string $serial): int
     {
-        $existingId = DB::table('component_serials')
-            ->where('component_id', $componentId)
+        $existing = DB::table('component_serials')
+            ->where('component_id', $component->id)
             ->where('serial', $serial)
             ->whereNull('deleted_at')
-            ->value('id');
+            ->first();
 
-        if ($existingId) {
-            return (int) $existingId;
+        if ($existing) {
+            $updates = $this->mergeSerialAttributesFromComponent($existing, $component);
+
+            if ($updates !== []) {
+                $updates['updated_at'] = now();
+
+                DB::table('component_serials')
+                    ->where('id', $existing->id)
+                    ->update($updates);
+            }
+
+            return (int) $existing->id;
         }
 
-        return (int) DB::table('component_serials')->insertGetId([
-            'component_id' => $componentId,
-            'serial' => $serial,
-            'purchase_date' => $this->parentPurchaseDate($componentId),
-            'invoice_number' => null,
-            'notes' => null,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-    }
-
-    private function parentPurchaseDate(int $componentId): ?string
-    {
-        $purchaseDate = DB::table('components')->where('id', $componentId)->value('purchase_date');
-
-        return $purchaseDate ? (string) $purchaseDate : null;
+        return (int) DB::table('component_serials')->insertGetId(array_merge(
+            [
+                'component_id' => $component->id,
+                'serial' => $serial,
+                'notes' => null,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            $this->serialAttributesFromComponent($component)
+        ));
     }
 
     private function linkCheckoutToSerial(int $componentId, int $serialId): void

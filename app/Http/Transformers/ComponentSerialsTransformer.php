@@ -31,6 +31,7 @@ class ComponentSerialsTransformer
             'component_id' => (int) $serial->component_id,
             'serial' => e($serial->serial),
             'purchase_date' => Helper::getFormattedDateObject($serial->purchase_date, 'date'),
+            'purchase_cost' => $serial->purchase_cost !== null ? Helper::formatCurrencyOutput($serial->purchase_cost) : null,
             'invoice_number' => e($serial->invoice_number),
             'notes' => e($serial->notes),
             'status' => $isCheckedOut ? trans('general.checked_out') : trans('general.available'),

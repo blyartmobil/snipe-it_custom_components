@@ -54,7 +54,13 @@
 
                     <x-tabs.pane name="serials">
                         <x-slot:table_header>
-                            {{ trans('admin/components/general.serials') }}
+                            <span class="pull-left">{{ trans('admin/components/general.serials') }}</span>
+                            @can('update', $snipe_component)
+                                <a href="{{ route('components.bulk-barcode.show', $snipe_component) }}" class="btn btn-sm btn-default pull-right">
+                                    <i class="fas fa-barcode" aria-hidden="true"></i>
+                                    {{ trans('admin/components/general.bulk_barcode_import') }}
+                                </a>
+                            @endcan
                         </x-slot:table_header>
 
                         <x-table
@@ -124,6 +130,14 @@
                         <div class="form-group">
                             <label for="edit_component_serial_invoice_number">{{ trans('admin/components/general.invoice_number') }}</label>
                             <input type="text" class="form-control" id="edit_component_serial_invoice_number" name="invoice_number" maxlength="191">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="edit_component_serial_purchase_cost">{{ trans('general.unit_cost') }}</label>
+                            <div class="input-group">
+                                <input type="text" class="form-control" id="edit_component_serial_purchase_cost" name="purchase_cost" maxlength="25" inputmode="decimal">
+                                <span class="input-group-addon">{{ $snipeSettings->default_currency }}</span>
+                            </div>
                         </div>
 
                         <div class="form-group">
@@ -221,6 +235,7 @@
             $('#edit_component_serial').val(decodeHtmlEntities(row.serial));
             $('#edit_component_serial_purchase_date').val(purchaseDate);
             $('#edit_component_serial_invoice_number').val(decodeHtmlEntities(row.invoice_number));
+            $('#edit_component_serial_purchase_cost').val(decodeHtmlEntities(row.purchase_cost || ''));
             $('#edit_component_serial_notes').val(decodeHtmlEntities(row.notes));
             $('#editComponentSerialModal').modal('show');
         });

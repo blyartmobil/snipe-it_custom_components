@@ -13,6 +13,13 @@ return [
     'error_generating_labels' => 'Error while generating labels.',
     'no_assets_selected' => 'No assets selected.',
 
+    'bulk_barcode' => [
+        'success' => ':count asset(s) imported successfully.',
+        'error' => 'Assets were not imported, please try again.',
+        'duplicate_in_batch' => 'The scanned queue contains duplicate serial numbers.',
+        'auto_increment_required' => 'Auto-incrementing asset tags must be enabled in Admin Settings before using bulk barcode import.',
+    ],
+
     'create' => [
         'error' => 'Asset was not created, please try again. :(',
         'success' => 'Asset created successfully. :)',

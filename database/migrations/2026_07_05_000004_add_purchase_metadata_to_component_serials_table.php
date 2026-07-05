@@ -1,52 +1,40 @@
 <?php
 
+use Database\Migrations\Concerns\BackfillsComponentSerialMetadata;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
+/**
+ * Ensures all financial/metadata columns exist and backfills any serial rows that
+ * are still missing purchase date, unit cost, or invoice number from their parent
+ * component. Safe to run after consolidation and legacy serial import migrations.
+ */
 return new class extends Migration
 {
+    use BackfillsComponentSerialMetadata;
+
     public function up(): void
     {
-        if (! Schema::hasTable('component_serials')) {
+        if (! $this->componentSerialsTableExists()) {
             return;
         }
 
-        Schema::table('component_serials', function (Blueprint $table) {
-            if (! Schema::hasColumn('component_serials', 'purchase_date')) {
-                $table->date('purchase_date')->nullable()->default(null)->after('serial');
-            }
-
-            if (! Schema::hasColumn('component_serials', 'invoice_number')) {
-                $table->string('invoice_number', 191)->nullable()->default(null)->after('purchase_date');
-            }
-        });
-
-        // Backfill unit purchase dates from the parent component where available.
-        DB::table('component_serials')
-            ->whereNull('purchase_date')
-            ->orderBy('id')
-            ->each(function ($serial) {
-                $purchaseDate = DB::table('components')
-                    ->where('id', $serial->component_id)
-                    ->value('purchase_date');
-
-                if ($purchaseDate) {
-                    DB::table('component_serials')
-                        ->where('id', $serial->id)
-                        ->update(['purchase_date' => $purchaseDate]);
-                }
-            });
+        $this->ensureComponentSerialMetadataColumns();
+        $this->backfillComponentSerialMetadataFromComponents();
     }
 
     public function down(): void
     {
-        if (! Schema::hasTable('component_serials')) {
+        if (! $this->componentSerialsTableExists()) {
             return;
         }
 
         Schema::table('component_serials', function (Blueprint $table) {
+            if (Schema::hasColumn('component_serials', 'purchase_cost')) {
+                $table->dropColumn('purchase_cost');
+            }
+
             if (Schema::hasColumn('component_serials', 'invoice_number')) {
                 $table->dropColumn('invoice_number');
             }

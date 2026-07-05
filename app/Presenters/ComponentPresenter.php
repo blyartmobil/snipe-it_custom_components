@@ -221,6 +221,14 @@ class ComponentPresenter extends Presenter
                 'formatter' => 'dateDisplayFormatter',
             ],
             [
+                'field' => 'purchase_cost',
+                'searchable' => true,
+                'sortable' => true,
+                'title' => trans('general.unit_cost'),
+                'visible' => true,
+                'class' => 'text-right',
+            ],
+            [
                 'field' => 'invoice_number',
                 'searchable' => true,
                 'sortable' => true,

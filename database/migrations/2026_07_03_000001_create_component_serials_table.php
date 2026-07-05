@@ -21,6 +21,7 @@ return new class extends Migration
             $table->string('serial');
             $table->date('purchase_date')->nullable()->default(null);
             $table->string('invoice_number', 191)->nullable()->default(null);
+            $table->decimal('purchase_cost', 13, 4)->nullable()->default(null);
             $table->text('notes')->nullable()->default(null);
             $table->timestamps();
             $table->softDeletes();

@@ -47,6 +47,7 @@
                             'serial' => $serial->serial,
                             'purchase_date' => $serial->purchase_date ? $serial->purchase_date->format('Y-m-d') : '',
                             'invoice_number' => $serial->invoice_number,
+                            'purchase_cost' => $serial->purchase_cost !== null ? \App\Helpers\Helper::formatCurrencyOutput($serial->purchase_cost) : '',
                         ])->values()->all();
                     } else {
                         $serialRows = [[
@@ -54,6 +55,7 @@
                             'serial' => '',
                             'purchase_date' => '',
                             'invoice_number' => '',
+                            'purchase_cost' => '',
                         ]];
                     }
                 }
@@ -61,12 +63,12 @@
                 $serialRowCount = count($serialRows);
             @endphp
 
-            <div class="form-group {{ $errors->has('serials') || $errors->has('serials.*.serial') ? 'has-error' : '' }}">
+            <div class="form-group {{ $errors->has('serials') || $errors->has('serials.*.serial') || $errors->has('serials.*.purchase_cost') ? 'has-error' : '' }}">
                 <label class="col-md-3 control-label">{{ trans('admin/components/general.serial_numbers') }}</label>
                 <div class="col-md-8">
                     <div class="serial-units-wrapper">
                         @foreach ($serialRows as $index => $serialRow)
-                            <div class="serial-unit-row panel panel-default" style="padding: 15px; margin-bottom: 10px;">
+                            <div class="serial-unit-row">
                                 @if (! empty($serialRow['id']))
                                     <input type="hidden" name="serials[{{ $index }}][id]" value="{{ $serialRow['id'] }}">
                                 @endif
@@ -102,6 +104,24 @@
                                             value="{{ $serialRow['purchase_date'] ?? '' }}"
                                         >
                                         {!! $errors->first('serials.'.$index.'.purchase_date', '<span class="alert-msg" aria-hidden="true"><i class="fas fa-times" aria-hidden="true"></i> :message</span>') !!}
+                                    </div>
+                                </div>
+
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">{{ trans('general.unit_cost') }}</label>
+                                    <div class="col-md-4">
+                                        <div class="input-group">
+                                            <input
+                                                type="text"
+                                                class="form-control"
+                                                name="serials[{{ $index }}][purchase_cost]"
+                                                value="{{ $serialRow['purchase_cost'] ?? '' }}"
+                                                maxlength="25"
+                                                inputmode="decimal"
+                                            >
+                                            <span class="input-group-addon">{{ $snipeSettings->default_currency }}</span>
+                                        </div>
+                                        {!! $errors->first('serials.'.$index.'.purchase_cost', '<span class="alert-msg" aria-hidden="true"><i class="fas fa-times" aria-hidden="true"></i> :message</span>') !!}
                                     </div>
                                 </div>
 
@@ -221,9 +241,11 @@
         var maxSerialRows = 100;
         var wrapper = $('.serial-units-wrapper');
 
+        var defaultCurrency = @json($snipeSettings->default_currency);
+
         function serialRowHtml(index) {
             return ''
-                + '<div class="serial-unit-row panel panel-default" style="padding: 15px; margin-bottom: 10px;">'
+                + '<div class="serial-unit-row">'
                 + '<div class="form-group">'
                 + '<label class="col-md-3 control-label">{{ trans('admin/hardware/form.serial') }}</label>'
                 + '<div class="col-md-7">'
@@ -240,6 +262,15 @@
                 + '<label class="col-md-3 control-label">{{ trans('general.purchase_date') }}</label>'
                 + '<div class="col-md-4">'
                 + '<input type="date" class="form-control" name="serials[' + index + '][purchase_date]" value="">'
+                + '</div>'
+                + '</div>'
+                + '<div class="form-group">'
+                + '<label class="col-md-3 control-label">{{ trans('general.unit_cost') }}</label>'
+                + '<div class="col-md-4">'
+                + '<div class="input-group">'
+                + '<input type="text" class="form-control" name="serials[' + index + '][purchase_cost]" value="" maxlength="25" inputmode="decimal">'
+                + '<span class="input-group-addon">' + defaultCurrency + '</span>'
+                + '</div>'
                 + '</div>'
                 + '</div>'
                 + '<div class="form-group" style="margin-bottom: 0;">'

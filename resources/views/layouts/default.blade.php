@@ -514,6 +514,15 @@
             border-color: var(--box-header-top-border-color);
         }
 
+        .serial-unit-row {
+            padding: 15px;
+            margin-bottom: 10px;
+            background-color: var(--callout-bg-color) !important;
+            color: var(--color-fg);
+            border: 1px solid var(--box-header-top-border-color);
+            border-radius: 3px;
+        }
+
         .nav-tabs-custom > .nav-tabs > li.active
         {
             border-top-color: var(--main-theme-color) !important;
@@ -1652,6 +1661,13 @@
                                         <li id="bulk-audit-sidenav-option" {!! (request()->is('hardware/bulkaudit') ? ' class="active"' : '') !!}>
                                             <a href="{{ route('assets.bulkaudit') }}">
                                                 {{ trans('general.bulkaudit') }}
+                                            </a>
+                                        </li>
+                                    @endcan
+                                    @can('create', \App\Models\Asset::class)
+                                        <li id="bulk-barcode-import-sidenav-option" {!! (request()->is('hardware/bulk-barcode') ? ' class="active"' : '') !!}>
+                                            <a href="{{ route('hardware.bulk-barcode.show') }}">
+                                                {{ trans('admin/hardware/general.bulk_barcode_import') }}
                                             </a>
                                         </li>
                                     @endcan
